@@ -15,6 +15,7 @@ import android.os.Looper
 import android.util.AttributeSet
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
+import android.view.SoundEffectConstants
 import android.view.View
 
 /**
@@ -53,6 +54,7 @@ class KeyboardView @JvmOverloads constructor(
         }
 
     var hapticsEnabled: Boolean = true
+    var keySoundsEnabled: Boolean = true
     var returnLabel: String = "↵"
         set(value) { field = value; invalidate() }
 
@@ -203,7 +205,7 @@ class KeyboardView @JvmOverloads constructor(
 
     private fun drawKey(canvas: Canvas, rect: RectF, key: KeyDef, r: Int, c: Int, t: Theme, m: Metrics) {
         val d = density
-        val pressed = r == pressedRow && c == pressedCol
+        val pressed = (r == pressedRow && c == pressedCol) || pointerKeys.values.any { it.first == r && it.second == c }
         val special = key.type != "char" && key.type != "space"
         val radius = (if (t.isGlass) m.keyRadiusGlass else m.keyRadius) * d
         val bg = if (special) t.specialKeyBackground else t.keyBackground
@@ -450,6 +452,7 @@ class KeyboardView @JvmOverloads constructor(
         pointerKeys[id] = hit
         val key = defs[hit.first][hit.second]
         if (hapticsEnabled) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+        if (keySoundsEnabled && key.type != "spacer") playSoundEffect(SoundEffectConstants.CLICK)
 
         if (primaryPointerId == MotionEvent.INVALID_POINTER_ID) {
             primaryPointerId = id
