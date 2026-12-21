@@ -29,6 +29,7 @@ class KeyboardView @JvmOverloads constructor(
     interface Listener {
         fun onChar(text: String)
         fun onBackspace()
+        fun onDeleteWord()
         fun onSpace()
         fun onReturn()
         fun onShift()
@@ -83,6 +84,13 @@ class KeyboardView @JvmOverloads constructor(
     private val popupRect = RectF()
     private val altRects = ArrayList<RectF>()
     private var backspaceTicking = false
+    private var wordDeleteTriggered = false
+    private val wordDeleteRunnable = Runnable {
+        if (backspacePointers.isNotEmpty() && !wordDeleteTriggered) {
+            wordDeleteTriggered = true
+            listener?.onDeleteWord()
+        }
+    }
     private val pointerKeys = HashMap<Int, Pair<Int, Int>>()
     private val backspacePointers = HashSet<Int>()
     private var primaryPointerId = MotionEvent.INVALID_POINTER_ID
@@ -412,13 +420,17 @@ class KeyboardView @JvmOverloads constructor(
 
     private fun startBackspaceRepeat() {
         backspaceTicking = true
+        wordDeleteTriggered = false
         handler.removeCallbacks(repeatRunnable)
+        handler.removeCallbacks(wordDeleteRunnable)
         handler.postDelayed(repeatRunnable, 420L)
+        handler.postDelayed(wordDeleteRunnable, 850L)
     }
 
     private fun stopBackspaceRepeat() {
         backspaceTicking = false
         handler.removeCallbacks(repeatRunnable)
+        handler.removeCallbacks(wordDeleteRunnable)
     }
 
     private fun dispatchKey(key: KeyDef) {
