@@ -263,7 +263,7 @@ class IosImeService : InputMethodService(), KeyboardView.Listener {
 
         // Never compose, suggest, learn, or autocorrect inside password / non-text fields.
         suggestionsAllowed = inputClass == InputType.TYPE_CLASS_TEXT && !password &&
-            type and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS == 0
+            (type and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS) == 0
         val addressLike = variation == InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS ||
             variation == InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS ||
             variation == InputType.TYPE_TEXT_VARIATION_URI
