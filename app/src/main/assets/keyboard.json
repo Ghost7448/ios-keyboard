@@ -1,18 +1,18 @@
 {
   "metrics": {
-    "keyGapX": 6.0,
-    "rowGapY": 11.0,
-    "sideMargin": 3.0,
-    "topPad": 8.0,
-    "bottomPad": 6.0,
-    "keyRadius": 5.0,
-    "keyRadiusGlass": 12.0,
-    "keyAspect": 1.28,
-    "keyTextSize": 23.0,
-    "specialTextSize": 15.0,
-    "shadowOffset": 1.0,
-    "stripHeight": 44.0,
-    "stripTextSize": 16.0
+    "keyGapX": 5.5,
+    "rowGapY": 9.5,
+    "sideMargin": 3,
+    "topPad": 8,
+    "bottomPad": 6,
+    "keyRadius": 6,
+    "keyRadiusGlass": 14,
+    "keyAspect": 1.32,
+    "keyTextSize": 24,
+    "specialTextSize": 14,
+    "shadowOffset": 1,
+    "stripHeight": 42,
+    "stripTextSize": 15.5
   },
   "themes": {
     "flat_light": {
@@ -35,10 +35,10 @@
     "flat_dark": {
       "style": "flat",
       "kbBackground": "#1C1C1E",
-      "keyBackground": "#5A5A5E",
-      "keyShadow": "#0E0E10",
-      "specialKeyBackground": "#3A3A3C",
-      "specialKeyShadow": "#0E0E10",
+      "keyBackground": "#48484A",
+      "keyShadow": "#101012",
+      "specialKeyBackground": "#343438",
+      "specialKeyShadow": "#101012",
       "keyText": "#FFFFFF",
       "specialKeyText": "#FFFFFF",
       "stripBackground": "#1C1C1E",
@@ -51,10 +51,10 @@
     },
     "glass_light": {
       "style": "glass",
-      "kbBackground": "#A6D9DCE1",
-      "keyBackground": "#8CFFFFFF",
+      "kbBackground": "#B8DDE0E5",
+      "keyBackground": "#A6FFFFFF",
       "keyShadow": "#14000000",
-      "specialKeyBackground": "#5CB9BEC7",
+      "specialKeyBackground": "#78C5CAD2",
       "specialKeyShadow": "#14000000",
       "keyText": "#111114",
       "specialKeyText": "#111114",
@@ -62,16 +62,16 @@
       "stripText": "#111114",
       "popupBackground": "#F2FFFFFF",
       "popupText": "#000000",
-      "keyBorder": "#B3FFFFFF",
-      "glassTop": "#40FFFFFF",
-      "glassBottom": "#0AFFFFFF"
+      "keyBorder": "#CCFFFFFF",
+      "glassTop": "#55FFFFFF",
+      "glassBottom": "#14FFFFFF"
     },
     "glass_dark": {
       "style": "glass",
-      "kbBackground": "#B3101012",
-      "keyBackground": "#3DFFFFFF",
+      "kbBackground": "#C0141418",
+      "keyBackground": "#50FFFFFF",
       "keyShadow": "#33000000",
-      "specialKeyBackground": "#1FFFFFFF",
+      "specialKeyBackground": "#32FFFFFF",
       "specialKeyShadow": "#33000000",
       "keyText": "#FFFFFF",
       "specialKeyText": "#FFFFFF",
@@ -79,9 +79,9 @@
       "stripText": "#FFFFFF",
       "popupBackground": "#F22C2C2E",
       "popupText": "#FFFFFF",
-      "keyBorder": "#4DFFFFFF",
-      "glassTop": "#26FFFFFF",
-      "glassBottom": "#08FFFFFF"
+      "keyBorder": "#66FFFFFF",
+      "glassTop": "#35FFFFFF",
+      "glassBottom": "#12FFFFFF"
     }
   },
   "layouts": {
