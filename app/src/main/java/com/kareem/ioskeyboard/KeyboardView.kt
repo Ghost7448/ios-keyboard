@@ -474,7 +474,7 @@ class KeyboardView @JvmOverloads constructor(
                 handler.removeCallbacks(longPressRunnable)
                 stopBackspaceRepeat()
                 val releaseHit = hitTest(event.x, event.y)
-                val stillOnKey = releaseHit?.first == pressedRow && releaseHit.second == pressedCol
+                val stillOnKey = releaseHit != null && releaseHit.first == pressedRow && releaseHit.second == pressedCol
                 val key = if (stillOnKey && pressedRow >= 0 && pressedCol >= 0) {
                     defs.getOrNull(pressedRow)?.getOrNull(pressedCol)
                 } else null
