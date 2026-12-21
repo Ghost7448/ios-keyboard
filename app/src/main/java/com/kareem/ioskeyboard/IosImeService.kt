@@ -87,7 +87,7 @@ class IosImeService : InputMethodService(), KeyboardView.Listener {
         }
         tool("😊", "Emoji", { toggleEmojiPicker() })
         tool("▤", "Paste from clipboard", { pasteClipboard() })
-        tool(if (lang == "ar") "ع" else "A", "Switch language", { onLanguage() })
+        tool("🌐", "Switch language", { onLanguage() })
         tool("⚙", "Keyboard settings", {
             startActivity(Intent(this, SetupActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         })
@@ -220,7 +220,9 @@ class IosImeService : InputMethodService(), KeyboardView.Listener {
         val isLetter = text.codePoints().toArray().all { Character.isLetter(it) || Character.getType(it) == Character.NON_SPACING_MARK.toInt() }
         if (!isLetter) {
             if (composing.isNotEmpty()) {
-                ic.finishComposingText()
+                val fixed = autoCorrect(composing)
+                if (fixed != composing) ic.commitText(fixed, 1) else ic.finishComposingText()
+                if (fixed == composing) predictor.learn(composing)
                 composing = ""
             }
             ic.commitText(text, 1)
