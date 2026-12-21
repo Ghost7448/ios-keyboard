@@ -52,6 +52,8 @@ class KeyboardView @JvmOverloads constructor(
         }
 
     var hapticsEnabled: Boolean = true
+    var returnLabel: String = "↵"
+        set(value) { field = value; invalidate() }
 
     var lang = "en"
         private set
@@ -139,6 +141,7 @@ class KeyboardView @JvmOverloads constructor(
         // width w_i is (w_i * pitch - gap) wide. Height uses a fixed 10 key reference
         // row so English and Arabic keyboards are the same height.
         val refPitch = (w - 2 * side + gap) / 10f
+        // iOS keys are wider than they are tall; keep a compact, consistent keyboard height.
         keyH = (refPitch - gap) * m.keyAspect
 
         var y = m.topPad * d
@@ -225,7 +228,11 @@ class KeyboardView @JvmOverloads constructor(
             canvas.drawRoundRect(rect, radius, radius, fill)
         }
 
-        val label = if (shiftOn && key.isChar && !key.upper.isNullOrEmpty()) key.upper!! else key.label
+        val label = when {
+            key.type == "return" -> returnLabel
+            shiftOn && key.isChar && !key.upper.isNullOrEmpty() -> key.upper!!
+            else -> key.label
+        }
         when (key.type) {
             "shift" -> drawShift(canvas, rect, t)
             "backspace" -> drawBackspace(canvas, rect, t)
