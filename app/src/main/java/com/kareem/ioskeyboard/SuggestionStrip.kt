@@ -6,6 +6,7 @@ import android.graphics.Paint
 import android.graphics.Typeface
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
+import android.view.SoundEffectConstants
 import android.view.View
 
 /** The prediction bar above the keys. Up to three words, tapped to commit. */
@@ -71,6 +72,7 @@ class SuggestionStrip(context: Context) : View(context) {
                 downIndex = -1
                 if (i == idx && i >= 0 && i < items.size) {
                     if (hapticsEnabled) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                    playSoundEffect(SoundEffectConstants.CLICK)
                     onPick?.invoke(items[i])
                 }
                 return true
