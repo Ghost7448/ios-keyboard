@@ -142,7 +142,7 @@ class KeyboardView @JvmOverloads constructor(
         // row so English and Arabic keyboards are the same height.
         val refPitch = (w - 2 * side + gap) / 10f
         // iOS keys are wider than they are tall; keep a compact, consistent keyboard height.
-        keyH = (refPitch - gap) * m.keyAspect
+        keyH = ((refPitch - gap) * m.keyAspect).coerceIn(32f * d, 46f * d)
 
         var y = m.topPad * d
         for (row in defs) {
