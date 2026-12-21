@@ -473,8 +473,15 @@ class KeyboardView @JvmOverloads constructor(
             MotionEvent.ACTION_UP -> {
                 handler.removeCallbacks(longPressRunnable)
                 stopBackspaceRepeat()
-                val key = if (pressedRow >= 0 && pressedCol >= 0) defs.getOrNull(pressedRow)?.getOrNull(pressedCol) else null
+                val releaseHit = hitTest(event.x, event.y)
+                val stillOnKey = releaseHit?.first == pressedRow && releaseHit.second == pressedCol
+                val key = if (stillOnKey && pressedRow >= 0 && pressedCol >= 0) {
+                    defs.getOrNull(pressedRow)?.getOrNull(pressedCol)
+                } else null
                 if (popupActive) {
+                    for (i in altRects.indices) {
+                        if (altRects[i].contains(event.x, event.y)) popupIndex = i
+                    }
                     if (popupIndex in 1..popupAlts.size) listener?.onAltReplacement(popupAlts[popupIndex - 1])
                 } else if (key != null) {
                     when (key.type) {
