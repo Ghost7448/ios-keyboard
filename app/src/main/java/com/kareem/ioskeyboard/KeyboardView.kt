@@ -482,7 +482,14 @@ class KeyboardView @JvmOverloads constructor(
                     for (i in altRects.indices) {
                         if (altRects[i].contains(event.x, event.y)) popupIndex = i
                     }
-                    if (popupIndex in 1..popupAlts.size) listener?.onAltReplacement(popupAlts[popupIndex - 1])
+                    if (popupIndex in 1..popupAlts.size) {
+                        listener?.onAltReplacement(popupAlts[popupIndex - 1])
+                    } else {
+                        val base = defs.getOrNull(pressedRow)?.getOrNull(pressedCol)
+                        if (base?.isChar == true) {
+                            listener?.onChar(if (shiftOn && !base.upper.isNullOrEmpty()) base.upper!! else base.label)
+                        }
+                    }
                 } else if (key != null) {
                     when (key.type) {
                         "char" -> listener?.onChar(if (shiftOn && !key.upper.isNullOrEmpty()) key.upper!! else key.label)
