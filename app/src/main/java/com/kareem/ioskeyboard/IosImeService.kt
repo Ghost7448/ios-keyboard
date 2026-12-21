@@ -73,9 +73,9 @@ class IosImeService : InputMethodService(), KeyboardView.Listener {
                 contentDescription = description
                 textSize = 21f
                 gravity = Gravity.CENTER
-                setTextColor(Color.rgb(55, 55, 60))
+                setTextColor(if (isNight()) Color.WHITE else Color.rgb(55, 55, 60))
                 background = GradientDrawable().apply {
-                    setColor(0xFFF0F0F4.toInt())
+                    setColor(if (isNight()) 0xFF343438.toInt() else 0xFFF0F0F4.toInt())
                     cornerRadius = 18*d
                 }
                 setOnClickListener { action() }
@@ -115,7 +115,7 @@ class IosImeService : InputMethodService(), KeyboardView.Listener {
         val emoji = EmojiPickerView(this).apply {
             visibility = View.GONE
             layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, (230*d).toInt()
+                ViewGroup.LayoutParams.MATCH_PARENT, (250*d).toInt()
             )
             onEmoji = { value ->
                 currentInputConnection?.commitText(value, 1)
