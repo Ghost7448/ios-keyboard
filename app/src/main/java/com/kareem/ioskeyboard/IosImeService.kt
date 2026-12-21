@@ -241,6 +241,13 @@ class IosImeService : InputMethodService(), KeyboardView.Listener {
 
     override fun onBackspace() {
         val ic = currentInputConnection ?: return
+        val selected = ic.getSelectedText(0)
+        if (!selected.isNullOrEmpty()) {
+            ic.commitText("", 1)
+            composing = ""
+            updateSuggestions()
+            return
+        }
         if (composing.isNotEmpty()) {
             composing = dropLastCodePoint(composing)
             ic.setComposingText(composing, 1)
@@ -250,6 +257,36 @@ class IosImeService : InputMethodService(), KeyboardView.Listener {
             // Delete a complete Unicode code point (including emoji), not half a surrogate pair.
             ic.deleteSurroundingTextInCodePoints(1, 0)
         }
+    }
+
+    override fun onDeleteWord() {
+        val ic = currentInputConnection ?: return
+        if (composing.isNotEmpty()) {
+            composing = ""
+            ic.setComposingText("", 1)
+            ic.finishComposingText()
+            updateSuggestions()
+            return
+        }
+        val before = ic.getTextBeforeCursor(160, 0)?.toString() ?: return
+        if (before.isEmpty()) return
+        var count = 0
+        var index = before.length
+        while (index > 0) {
+            val cp = before.codePointBefore(index)
+            if (!Character.isWhitespace(cp)) break
+            count++
+            index -= Character.charCount(cp)
+        }
+        while (index > 0) {
+            val cp = before.codePointBefore(index)
+            if (Character.isWhitespace(cp)) break
+            count++
+            index -= Character.charCount(cp)
+        }
+        if (count == 0) count = 1
+        ic.deleteSurroundingTextInCodePoints(count, 0)
+        updateSuggestions()
     }
 
     override fun onSpace() {
