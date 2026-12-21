@@ -4,113 +4,242 @@ import android.app.Activity
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.provider.Settings
 import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.RadioButton
 import android.widget.RadioGroup
+import android.widget.ScrollView
+import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 
-/** Small setup screen: pick the look, then enable the keyboard in Android settings. */
+/** iOS-inspired settings and setup screen for the keyboard. */
 class SetupActivity : Activity() {
+
+    private val prefs by lazy { getSharedPreferences(IosImeService.PREFS, MODE_PRIVATE) }
+    private val ink = Color.rgb(24, 24, 28)
+    private val muted = Color.rgb(112, 112, 118)
+    private val accent = Color.rgb(0, 122, 255)
+
+    private fun dp(value: Int): Int =
+        (value * resources.displayMetrics.density + 0.5f).toInt()
+
+    private fun rounded(color: Int, radius: Int, stroke: Int = Color.TRANSPARENT): GradientDrawable =
+        GradientDrawable().apply {
+            setColor(color)
+            cornerRadius = dp(radius).toFloat()
+            if (stroke != Color.TRANSPARENT) setStroke(dp(1), stroke)
+        }
+
+    private fun text(value: String, size: Float, color: Int, bold: Boolean = false): TextView =
+        TextView(this).apply {
+            text = value
+            textSize = size
+            setTextColor(color)
+            if (bold) setTypeface(Typeface.create("sans-serif", Typeface.BOLD))
+        }
+
+    private fun panel(): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(16), dp(15), dp(16), dp(15))
+        background = rounded(Color.WHITE, 20)
+        layoutParams = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply { bottomMargin = dp(14) }
+    }
+
+    private fun sectionTitle(value: String): TextView =
+        text(value, 13f, muted, true).apply {
+            setPadding(dp(3), dp(8), dp(3), dp(8))
+        }
+
+    private fun addToggle(
+        parent: LinearLayout,
+        title: String,
+        subtitle: String,
+        key: String,
+        defaultValue: Boolean
+    ) {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(8), 0, dp(8))
+        }
+        val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        labels.addView(text(title, 15f, ink, true))
+        labels.addView(text(subtitle, 12f, muted).apply {
+            setPadding(0, dp(3), dp(8), 0)
+        })
+        row.addView(labels, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val toggle = Switch(this).apply {
+            isChecked = prefs.getBoolean(key, defaultValue)
+            setOnCheckedChangeListener { _, checked ->
+                prefs.edit().putBoolean(key, checked).apply()
+            }
+        }
+        row.addView(toggle)
+        parent.addView(row)
+    }
+
+    private fun actionButton(label: String, onClick: () -> Unit): Button =
+        Button(this).apply {
+            text = label
+            isAllCaps = false
+            setTextColor(Color.WHITE)
+            background = rounded(accent, 14)
+            setOnClickListener { onClick() }
+            minHeight = dp(48)
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val prefs = getSharedPreferences(IosImeService.PREFS, MODE_PRIVATE)
-        val d = resources.displayMetrics.density
-        fun dp(v: Int) = (v * d).toInt()
 
-        val root = LinearLayout(this)
-        root.orientation = LinearLayout.VERTICAL
-        root.setPadding(dp(22), dp(28), dp(22), dp(22))
-        root.setBackgroundColor(Color.parseColor("#F2F2F7"))
+        window.statusBarColor = Color.rgb(242, 242, 247)
+        window.navigationBarColor = Color.rgb(242, 242, 247)
+        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or
+            View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
 
-        val title = TextView(this)
-        title.text = "iOS Keyboard"
-        title.textSize = 26f
-        title.setTypeface(Typeface.create("sans-serif", Typeface.BOLD))
-        title.setTextColor(Color.parseColor("#111114"))
-        root.addView(title)
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(24), dp(18), dp(22))
+            setBackgroundColor(Color.rgb(242, 242, 247))
+        }
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            addView(content)
+        }
 
-        val sub = TextView(this)
-        sub.text = "كيبورد بشكل الآيفون: إنجليزي وعربي، فاتح وغامق، اقتراحات وتصحيح تلقائي."
-        sub.textSize = 15f
-        sub.setTextColor(Color.parseColor("#5A5A5E"))
-        sub.setPadding(0, dp(6), 0, dp(18))
-        root.addView(sub)
+        content.addView(text("iOS 26 Keyboard", 28f, ink, true))
+        content.addView(text(
+            "A cleaner iPhone-inspired typing experience for Android.",
+            14f, muted
+        ).apply { setPadding(0, dp(5), 0, dp(18)) })
 
-        val styleTitle = TextView(this)
-        styleTitle.text = "المظهر / Look"
-        styleTitle.textSize = 14f
-        styleTitle.setTextColor(Color.parseColor("#5A5A5E"))
-        styleTitle.setPadding(0, 0, 0, dp(8))
-        root.addView(styleTitle)
+        content.addView(sectionTitle("PREVIEW"))
+        val preview = panel()
+        preview.setPadding(dp(12), dp(14), dp(12), dp(14))
+        val suggestion = text("the                 hello                 world", 13f, muted).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, 0, 0, dp(12))
+        }
+        preview.addView(suggestion)
+        listOf(
+            "Q   W   E   R   T   Y   U   I   O   P",
+            " A   S   D   F   G   H   J   K   L ",
+            "⇧   Z   X   C   V   B   N   M   ⌫",
+            "123        🌐          English          ↵"
+        ).forEachIndexed { index, row ->
+            preview.addView(text(row, if (index == 3) 12f else 15f, ink, index != 3).apply {
+                gravity = Gravity.CENTER
+                setPadding(dp(3), dp(9), dp(3), dp(9))
+                background = rounded(
+                    if (index == 3) Color.rgb(218, 220, 225) else Color.rgb(250, 250, 252),
+                    9
+                )
+                val lp = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+                )
+                lp.bottomMargin = dp(6)
+                layoutParams = lp
+            })
+        }
+        content.addView(preview)
 
-        val group = RadioGroup(this)
-        group.orientation = RadioGroup.VERTICAL
-        val flat = RadioButton(this)
-        flat.text = "Flat  -  كلاسيك آيفون / classic iOS keys"
-        flat.id = 1
-        val glass = RadioButton(this)
-        glass.text = "Liquid Glass  -  شفاف بضباب / translucent glass"
-        glass.id = 2
-        group.addView(flat)
-        group.addView(glass)
-        val current = prefs.getString(IosImeService.KEY_STYLE, IosImeService.STYLE_FLAT)
-        group.check(if (current == IosImeService.STYLE_GLASS) 2 else 1)
-        group.setOnCheckedChangeListener { _, checkedId ->
-            val style = if (checkedId == 2) IosImeService.STYLE_GLASS else IosImeService.STYLE_FLAT
+        content.addView(sectionTitle("APPEARANCE"))
+        val appearance = panel()
+        appearance.addView(text("Keyboard style", 16f, ink, true))
+        appearance.addView(text(
+            "Choose the classic iOS surface or the translucent Liquid Glass look.",
+            12f, muted
+        ).apply { setPadding(0, dp(4), 0, dp(8)) })
+        val styles = RadioGroup(this).apply { orientation = RadioGroup.VERTICAL }
+        val flat = RadioButton(this).apply {
+            id = 101
+            text = "Classic · iOS light / dark"
+            setTextColor(ink)
+        }
+        val glass = RadioButton(this).apply {
+            id = 102
+            text = "Liquid Glass · translucent"
+            setTextColor(ink)
+        }
+        styles.addView(flat)
+        styles.addView(glass)
+        styles.check(
+            if (prefs.getString(IosImeService.KEY_STYLE, IosImeService.STYLE_FLAT) ==
+                IosImeService.STYLE_GLASS) 102 else 101
+        )
+        styles.setOnCheckedChangeListener { _, checked ->
+            val style = if (checked == 102) IosImeService.STYLE_GLASS else IosImeService.STYLE_FLAT
             prefs.edit().putString(IosImeService.KEY_STYLE, style).apply()
-            Toast.makeText(this, "تم الحفظ. ارجع للكيبورد.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Style saved. Reopen the keyboard to apply it.", Toast.LENGTH_SHORT).show()
         }
-        root.addView(group)
+        appearance.addView(styles)
+        content.addView(appearance)
 
-        val auto = RadioButton(this)
-        auto.text = "تصحيح تلقائي / autocorrect"
-        auto.isChecked = prefs.getBoolean(IosImeService.KEY_AUTOCORRECT, true)
-        auto.setOnCheckedChangeListener { _, checked ->
-            prefs.edit().putBoolean(IosImeService.KEY_AUTOCORRECT, checked).apply()
+        content.addView(sectionTitle("TYPING"))
+        val typing = panel()
+        addToggle(
+            typing, "Auto-correction", "Fix common typing mistakes using the offline dictionary.",
+            IosImeService.KEY_AUTOCORRECT, true
+        )
+        val separator = View(this).apply {
+            setBackgroundColor(Color.rgb(235, 235, 239))
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1))
         }
-        root.addView(auto)
+        typing.addView(separator)
+        addToggle(
+            typing, "Key vibration", "A light haptic response when a key is pressed.",
+            IosImeService.KEY_HAPTICS, true
+        )
+        content.addView(typing)
 
-        val steps = TextView(this)
-        steps.text = "1. Enable iOS Keyboard in Android settings.\n" +
-            "2. Switch to it from any text field.\n\n" +
-            "١. فعّل الكيبورد من إعدادات الأندرويد.\n" +
-            "٢. بدّله من أي مكان بتكتب فيه."
-        steps.textSize = 14f
-        steps.setTextColor(Color.parseColor("#3A3A3C"))
-        steps.setPadding(0, dp(18), 0, dp(12))
-        root.addView(steps)
-
-        val open = Button(this)
-        open.text = "Open keyboard settings"
-        open.setOnClickListener {
+        content.addView(sectionTitle("SETUP"))
+        val setup = panel()
+        setup.addView(text(
+            "Enable the keyboard in Android settings, then choose it from the keyboard switcher.",
+            13f, muted
+        ).apply { setPadding(0, 0, 0, dp(12)) })
+        setup.addView(actionButton("Enable keyboard in Settings") {
             startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
-        }
-        root.addView(open, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        })
+        setup.addView(actionButton("Switch to iOS Keyboard") {
+            getSystemService(InputMethodManager::class.java)?.showInputMethodPicker()
+        }.apply {
+            val lp = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+            lp.topMargin = dp(8)
+            layoutParams = lp
+        })
+        content.addView(setup)
 
-        val pick = Button(this)
-        pick.text = "Choose keyboard"
-        pick.setOnClickListener {
-            val imm = getSystemService(InputMethodManager::class.java)
-            imm?.showInputMethodPicker()
-        }
-        root.addView(pick, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        content.addView(sectionTitle("PRIVACY"))
+        val privacy = panel()
+        privacy.addView(text("Your typing stays on your device.", 15f, ink, true))
+        privacy.addView(text(
+            "This keyboard does not need internet access. Password and other non-text fields " +
+                "are excluded from suggestions and autocorrection.",
+            12f, muted
+        ).apply { setPadding(0, dp(5), 0, 0) })
+        content.addView(privacy)
 
-        val note = TextView(this)
-        note.text = "Real background blur needs Android 12 or newer and an app that allows it. " +
-            "Older versions show the frosted glass look without a live blur."
-        note.textSize = 12f
-        note.gravity = Gravity.START
-        note.setTextColor(Color.parseColor("#8E8E93"))
-        note.setPadding(0, dp(14), 0, 0)
-        root.addView(note)
+        content.addView(text(
+            "iOS Keyboard · Independent Android project",
+            11f, muted
+        ).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, dp(8), 0, dp(10))
+        })
 
-        setContentView(root)
+        setContentView(scroll)
     }
 }

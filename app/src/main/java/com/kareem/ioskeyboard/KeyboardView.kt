@@ -51,6 +51,8 @@ class KeyboardView @JvmOverloads constructor(
             invalidate()
         }
 
+    var hapticsEnabled: Boolean = true
+
     var lang = "en"
         private set
     var layer = "letters"
@@ -97,7 +99,7 @@ class KeyboardView @JvmOverloads constructor(
             if (key.alts.isEmpty()) return
             popupActive = true
             popupIndex = 0
-            performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            if (hapticsEnabled) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
             invalidate()
         }
     }
@@ -414,7 +416,7 @@ class KeyboardView @JvmOverloads constructor(
                 popupIndex = 0
                 val key = defs[pressedRow][pressedCol]
                 popupAlts = key.alts
-                performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                if (hapticsEnabled) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                 when (key.type) {
                     "char" -> listener?.onChar(if (shiftOn && !key.upper.isNullOrEmpty()) key.upper!! else key.label)
                     "backspace" -> {
@@ -433,7 +435,7 @@ class KeyboardView @JvmOverloads constructor(
                         if (altRects[i].contains(event.x, event.y)) {
                             if (popupIndex != i) {
                                 popupIndex = i
-                                performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                                if (hapticsEnabled) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                                 invalidate()
                             }
                             return true
@@ -442,16 +444,16 @@ class KeyboardView @JvmOverloads constructor(
                     return true
                 }
                 val hit = hitTest(event.x, event.y)
-                if (hit == null) {
-                    if (pressedRow >= 0) {
+                // A tap must remain on the key where it started. Retargeting ACTION_UP
+                // to a different key can trigger an unintended action while sliding.
+                if (hit == null || hit.first != pressedRow || hit.second != pressedCol) {
+                    if (pressedRow >= 0 || pressedCol >= 0) {
                         pressedRow = -1
                         pressedCol = -1
+                        handler.removeCallbacks(longPressRunnable)
+                        stopBackspaceRepeat()
                         invalidate()
                     }
-                } else if (hit.first != pressedRow || hit.second != pressedCol) {
-                    pressedRow = hit.first
-                    pressedCol = hit.second
-                    invalidate()
                 }
                 return true
             }

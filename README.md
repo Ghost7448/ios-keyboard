@@ -1,9 +1,6 @@
 # iOS Keyboard for Android
 
-An Android keyboard (a real `InputMethodService`) that looks and behaves like the iOS
-keyboard: rounded keys, the grey prediction bar, key popups with accents, haptics,
-light and dark themes, English and Arabic, plus an optional translucent **Liquid Glass**
-style.
+An Android keyboard (a real `InputMethodService`) with an iOS 26-inspired design: refined rounded keys, a prediction bar, accent popups, configurable haptics, light and dark themes, English and Arabic, plus an optional translucent **Liquid Glass** style.
 
 Written in Kotlin, no third-party libraries, no network access, no analytics. The only
 permission it asks for is the one every keyboard must have (`BIND_INPUT_METHOD`).
@@ -29,13 +26,14 @@ permission it asks for is the one every keyboard must have (`BIND_INPUT_METHOD`)
   Shift turns itself on at the start of a sentence when the app asks for it.
 - **Key popup**: press and hold a letter to get its accents (Arabic: hamza forms,
   taa marbuta, diacritics). Slide to the character you want and let go.
-- **Haptics** on every key press, **backspace auto-repeat** after a short hold.
+- **Haptics** on key presses (can be disabled in settings), **backspace auto-repeat** after a short hold.
 - **Suggestions**: a prediction bar fed by a bundled frequency list (15,000 English and
   15,000 Arabic words). Tapping a suggestion commits it with a space.
 - **Autocorrect** on space: a word that is not in the list and is one edit away from a
   common word gets replaced. It only fires for words of three letters or more, and words
   you type are remembered for the session.
-- **Themes**: light and dark follow the system setting.
+- **Themes**: light and dark follow the system setting. The setup screen includes a keyboard preview and appearance / typing preferences.
+- **Input privacy**: password, numeric, and other non-text fields do not use composing suggestions or autocorrection. Email and URL fields do not use autocorrection.
 
 ## Liquid Glass
 
@@ -65,11 +63,11 @@ assets are copied; the look is rebuilt from shapes and the system font.
 ## Build
 
 ```bash
-# needs JDK 17 and the Android SDK (platform 33, build-tools 33.0.2)
+# needs JDK 17, Gradle 8.7, and Android SDK platform 35
 gradle assembleDebug
 ```
 
-The APK lands in `app/build/outputs/apk/debug/app-debug.apk`.
+The APK lands in `app/build/outputs/apk/debug/app-debug.apk` (version 1.1.0).
 
 `.github/workflows/build.yml` does the same on every push to `main`, uploads the APK as
 a workflow artifact and attaches it to the `v1.0.0` release, so no local Android Studio

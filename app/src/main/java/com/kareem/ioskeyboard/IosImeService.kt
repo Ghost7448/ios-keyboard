@@ -28,6 +28,8 @@ class IosImeService : InputMethodService(), KeyboardView.Listener {
     private var shift = false
     private var caps = false
     private var composing = ""
+    private var suggestionsAllowed = true
+    private var correctionAllowed = true
 
     override fun onCreate() {
         super.onCreate()
@@ -45,6 +47,7 @@ class IosImeService : InputMethodService(), KeyboardView.Listener {
 
         val s = SuggestionStrip(this)
         s.store = store
+        s.hapticsEnabled = prefs.getBoolean(KEY_HAPTICS, true)
         s.layoutParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             (store.metrics.stripHeight * d).toInt()
@@ -53,6 +56,7 @@ class IosImeService : InputMethodService(), KeyboardView.Listener {
 
         val v = KeyboardView(this)
         v.store = store
+        v.hapticsEnabled = prefs.getBoolean(KEY_HAPTICS, true)
         v.listener = this
         v.layoutParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
@@ -71,9 +75,14 @@ class IosImeService : InputMethodService(), KeyboardView.Listener {
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        configureEditor(info)
         composing = ""
         layer = "letters"
+        caps = false
         shift = autoShift()
+        val haptics = prefs.getBoolean(KEY_HAPTICS, true)
+        keyboard?.hapticsEnabled = haptics
+        strip?.hapticsEnabled = haptics
         keyboard?.updateState(lang, layer, shift, caps)
         applyTheme()
         updateSuggestions()
@@ -127,6 +136,14 @@ class IosImeService : InputMethodService(), KeyboardView.Listener {
 
     override fun onChar(text: String) {
         val ic = currentInputConnection ?: return
+        if (!suggestionsAllowed) {
+            ic.commitText(text, 1)
+            if (shift && !caps) {
+                shift = false
+                keyboard?.updateState(lang, layer, shift, caps)
+            }
+            return
+        }
         composing += text
         ic.setComposingText(composing, 1)
         if (shift && !caps) {
@@ -139,12 +156,13 @@ class IosImeService : InputMethodService(), KeyboardView.Listener {
     override fun onBackspace() {
         val ic = currentInputConnection ?: return
         if (composing.isNotEmpty()) {
-            composing = composing.dropLast(1)
+            composing = dropLastCodePoint(composing)
             ic.setComposingText(composing, 1)
             if (composing.isEmpty()) ic.finishComposingText()
             updateSuggestions()
         } else {
-            ic.deleteSurroundingText(1, 0)
+            // Delete a complete Unicode code point (including emoji), not half a surrogate pair.
+            ic.deleteSurroundingTextInCodePoints(1, 0)
         }
     }
 
@@ -158,13 +176,7 @@ class IosImeService : InputMethodService(), KeyboardView.Listener {
             composing = ""
             afterCommit()
         } else {
-            val before = ic.getTextBeforeCursor(2, 0)?.toString() ?: ""
-            if (before == ". " || before == "؟ " || before == "! ") {
-                ic.deleteSurroundingText(2, 0)
-                ic.commitText(". ", 1)
-            } else {
-                ic.commitText(" ", 1)
-            }
+            ic.commitText(" ", 1)
             afterCommit()
         }
     }
@@ -228,8 +240,9 @@ class IosImeService : InputMethodService(), KeyboardView.Listener {
             ic.commitText(alt, 1)
             return
         }
-        composing = composing.dropLast(1) + alt
-        ic.deleteSurroundingText(1, 0)
+        composing = dropLastCodePoint(composing) + alt
+        // setComposingText replaces the active composing span; deleting surrounding text
+        // here would remove a character before the word in many editors.
         ic.setComposingText(composing, 1)
         updateSuggestions()
     }
@@ -237,8 +250,33 @@ class IosImeService : InputMethodService(), KeyboardView.Listener {
     // ---- helpers ----
 
     private fun autoCorrect(word: String): String {
-        if (!prefs.getBoolean(KEY_AUTOCORRECT, true)) return word
+        if (!correctionAllowed || !prefs.getBoolean(KEY_AUTOCORRECT, true)) return word
         return predictor.correct(word, lang) ?: word
+    }
+
+    private fun configureEditor(info: EditorInfo?) {
+        val type = info?.inputType ?: 0
+        val inputClass = type and InputType.TYPE_MASK_CLASS
+        val variation = type and InputType.TYPE_MASK_VARIATION
+        val password = (inputClass == InputType.TYPE_CLASS_TEXT &&
+            (variation == InputType.TYPE_TEXT_VARIATION_PASSWORD ||
+             variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD ||
+             variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD)) ||
+            (inputClass == InputType.TYPE_CLASS_NUMBER &&
+             variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD)
+
+        // Never compose, suggest, learn, or autocorrect inside password / non-text fields.
+        suggestionsAllowed = inputClass == InputType.TYPE_CLASS_TEXT && !password &&
+            (type and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS) == 0
+        val addressLike = variation == InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS ||
+            variation == InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS ||
+            variation == InputType.TYPE_TEXT_VARIATION_URI
+        correctionAllowed = suggestionsAllowed && !addressLike
+    }
+
+    private fun dropLastCodePoint(value: String): String {
+        if (value.isEmpty()) return value
+        return value.substring(0, value.offsetByCodePoints(value.length, -1))
     }
 
     private fun autoShift(): Boolean {
@@ -277,7 +315,7 @@ class IosImeService : InputMethodService(), KeyboardView.Listener {
 
     private fun updateSuggestions() {
         val s = strip ?: return
-        if (composing.isEmpty()) {
+        if (!suggestionsAllowed || composing.isEmpty()) {
             s.setItems(emptyList())
             return
         }
@@ -292,6 +330,7 @@ class IosImeService : InputMethodService(), KeyboardView.Listener {
         const val KEY_LANG = "lang"
         const val KEY_STYLE = "style"
         const val KEY_AUTOCORRECT = "autocorrect"
+        const val KEY_HAPTICS = "haptics"
         const val STYLE_FLAT = "flat"
         const val STYLE_GLASS = "glass"
     }
