@@ -40,6 +40,10 @@ permission it asks for is the one every keyboard must have (`BIND_INPUT_METHOD`)
 - **Hold-to-delete**: backspace repeats while held, removes selected text, and switches to previous-word deletion on a longer hold.
 - **In-app test playground**: the setup app includes a real editable text field for testing Arabic, English, multi-touch, backspace, and emoji with the installed IME.
 - **iOS 26-inspired app identity**: refreshed blue glass launcher icon and a redesigned setup screen.
+- **Rebuilt iOS-inspired key styling**: tuned key proportions, spacing, corner radii, shadows, light/dark palettes and translucent glass surfaces.
+- **Key click audio**: optional short Android system click feedback on key presses and prediction selection, controlled from app settings and respecting system sound settings.
+- **Multi-touch visual feedback**: each simultaneously held key is highlighted independently.
+- **Typing feedback controls**: independent switches for key sound and haptic feedback.
 - **Editor-aware layouts**: number fields open a numeric layout, phone fields open a centered dial pad, and the return key follows the editor action (Go, Search, Send, Next, Done).
 - **Compact key geometry**: reduced key height and spacing, dedicated comma / space / period keys, and a consistent layout across English and Arabic.
 
