@@ -1,14 +1,23 @@
 package com.kareem.ioskeyboard
 
 import android.content.SharedPreferences
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.content.Intent
 import android.content.res.Configuration
 import android.inputmethodservice.InputMethodService
 import android.os.Build
 import android.text.InputType
 import android.view.View
+import android.view.ViewGroup
+import android.view.Gravity
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.widget.LinearLayout
+import android.widget.TextView
+import android.widget.Toast
 
 /**
  * The input method itself: owns the state (language, layer, shift, composing word),
@@ -22,6 +31,8 @@ class IosImeService : InputMethodService(), KeyboardView.Listener {
 
     private var keyboard: KeyboardView? = null
     private var strip: SuggestionStrip? = null
+    private var emojiPicker: EmojiPickerView? = null
+    private var keyboardContainer: LinearLayout? = null
 
     private var lang = "en"
     private var layer = "letters"
@@ -42,8 +53,46 @@ class IosImeService : InputMethodService(), KeyboardView.Listener {
 
     override fun onCreateInputView(): View {
         val d = resources.displayMetrics.density
-        val container = LinearLayout(this)
-        container.orientation = LinearLayout.VERTICAL
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, (3 * d).toInt(), 0, (2 * d).toInt())
+        }
+
+        // Compact iOS-style toolbar: emoji, clipboard, language, settings and appearance.
+        val toolbar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding((8*d).toInt(), 0, (8*d).toInt(), 0)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, (38*d).toInt()
+            )
+        }
+        fun tool(label: String, description: String, action: () -> Unit) {
+            val item = TextView(this).apply {
+                text = label
+                contentDescription = description
+                textSize = 21f
+                gravity = Gravity.CENTER
+                setTextColor(Color.rgb(55, 55, 60))
+                background = GradientDrawable().apply {
+                    setColor(0xFFF0F0F4.toInt())
+                    cornerRadius = 18*d
+                }
+                setOnClickListener { action() }
+                isFocusable = true
+            }
+            toolbar.addView(item, LinearLayout.LayoutParams(0, (34*d).toInt(), 1f).apply {
+                setMargins((3*d).toInt(), 0, (3*d).toInt(), 0)
+            })
+        }
+        tool("😊", "Emoji", { toggleEmojiPicker() })
+        tool("▤", "Paste from clipboard", { pasteClipboard() })
+        tool(if (lang == "ar") "ع" else "A", "Switch language", { onLanguage() })
+        tool("⚙", "Keyboard settings", {
+            startActivity(Intent(this, SetupActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        })
+        tool("•••", "Switch keyboard appearance", { toggleStyle() })
+        container.addView(toolbar)
 
         val s = SuggestionStrip(this)
         s.store = store
@@ -63,11 +112,26 @@ class IosImeService : InputMethodService(), KeyboardView.Listener {
             LinearLayout.LayoutParams.WRAP_CONTENT
         )
 
+        val emoji = EmojiPickerView(this).apply {
+            visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, (230*d).toInt()
+            )
+            onEmoji = { value ->
+                currentInputConnection?.commitText(value, 1)
+                showKeyboard()
+            }
+            onBackspace = { onBackspace() }
+        }
+
         container.addView(s)
         container.addView(v)
+        container.addView(emoji)
 
         strip = s
         keyboard = v
+        emojiPicker = emoji
+        keyboardContainer = container
         applyTheme()
         v.updateState(lang, layer, shift, caps)
         return container
@@ -77,9 +141,16 @@ class IosImeService : InputMethodService(), KeyboardView.Listener {
         super.onStartInputView(info, restarting)
         configureEditor(info)
         composing = ""
-        layer = "letters"
+        val inputClass = info?.inputType?.and(InputType.TYPE_MASK_CLASS) ?: InputType.TYPE_CLASS_TEXT
+        layer = when (inputClass) {
+            InputType.TYPE_CLASS_NUMBER -> "numbers"
+            InputType.TYPE_CLASS_PHONE -> "phone"
+            else -> "letters"
+        }
         caps = false
         shift = autoShift()
+        showKeyboard()
+        keyboard?.returnLabel = actionLabel(info)
         val haptics = prefs.getBoolean(KEY_HAPTICS, true)
         keyboard?.hapticsEnabled = haptics
         strip?.hapticsEnabled = haptics
@@ -111,6 +182,8 @@ class IosImeService : InputMethodService(), KeyboardView.Listener {
         strip?.invalidate()
         keyboard?.theme = t
         keyboard?.invalidate()
+        emojiPicker?.theme = t
+        emojiPicker?.invalidate()
     }
 
     /**
@@ -142,6 +215,16 @@ class IosImeService : InputMethodService(), KeyboardView.Listener {
                 shift = false
                 keyboard?.updateState(lang, layer, shift, caps)
             }
+            return
+        }
+        val isLetter = text.codePoints().toArray().all { Character.isLetter(it) || Character.getType(it) == Character.NON_SPACING_MARK.toInt() }
+        if (!isLetter) {
+            if (composing.isNotEmpty()) {
+                ic.finishComposingText()
+                composing = ""
+            }
+            ic.commitText(text, 1)
+            afterCommit()
             return
         }
         composing += text
@@ -248,6 +331,53 @@ class IosImeService : InputMethodService(), KeyboardView.Listener {
     }
 
     // ---- helpers ----
+
+    private fun actionLabel(info: EditorInfo?): String {
+        val action = info?.imeOptions?.and(EditorInfo.IME_MASK_ACTION) ?: EditorInfo.IME_ACTION_NONE
+        return when (action) {
+            EditorInfo.IME_ACTION_GO -> "Go"
+            EditorInfo.IME_ACTION_SEARCH -> "⌕"
+            EditorInfo.IME_ACTION_SEND -> "Send"
+            EditorInfo.IME_ACTION_NEXT -> "Next"
+            EditorInfo.IME_ACTION_DONE -> "Done"
+            EditorInfo.IME_ACTION_PREVIOUS -> "Previous"
+            else -> "↵"
+        }
+    }
+
+    private fun showKeyboard() {
+        keyboard?.visibility = View.VISIBLE
+        emojiPicker?.visibility = View.GONE
+        strip?.visibility = View.VISIBLE
+    }
+
+    private fun toggleEmojiPicker() {
+        val picker = emojiPicker ?: return
+        val showing = picker.visibility == View.VISIBLE
+        if (showing) showKeyboard() else {
+            keyboard?.visibility = View.GONE
+            strip?.visibility = View.GONE
+            picker.visibility = View.VISIBLE
+        }
+    }
+
+    private fun pasteClipboard() {
+        val clipboard = getSystemService(CLIPBOARD_SERVICE) as? ClipboardManager ?: return
+        val clip = clipboard.primaryClip ?: return
+        if (clip.itemCount == 0) return
+        val value = clip.getItemAt(0).coerceToText(this)?.toString() ?: return
+        currentInputConnection?.commitText(value, 1)
+        composing = ""
+        updateSuggestions()
+    }
+
+    private fun toggleStyle() {
+        val next = if (style() == STYLE_GLASS) STYLE_FLAT else STYLE_GLASS
+        prefs.edit().putString(KEY_STYLE, next).apply()
+        applyTheme()
+        applyWindowBlur()
+        Toast.makeText(this, if (next == STYLE_GLASS) "Liquid Glass" else "Classic iOS", Toast.LENGTH_SHORT).show()
+    }
 
     private fun autoCorrect(word: String): String {
         if (!correctionAllowed || !prefs.getBoolean(KEY_AUTOCORRECT, true)) return word
