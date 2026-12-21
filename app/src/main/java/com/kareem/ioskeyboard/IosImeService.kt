@@ -47,6 +47,7 @@ class IosImeService : InputMethodService(), KeyboardView.Listener {
 
         val s = SuggestionStrip(this)
         s.store = store
+        s.hapticsEnabled = prefs.getBoolean(KEY_HAPTICS, true)
         s.layoutParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             (store.metrics.stripHeight * d).toInt()
@@ -55,6 +56,7 @@ class IosImeService : InputMethodService(), KeyboardView.Listener {
 
         val v = KeyboardView(this)
         v.store = store
+        v.hapticsEnabled = prefs.getBoolean(KEY_HAPTICS, true)
         v.listener = this
         v.layoutParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
@@ -324,6 +326,7 @@ class IosImeService : InputMethodService(), KeyboardView.Listener {
         const val KEY_LANG = "lang"
         const val KEY_STYLE = "style"
         const val KEY_AUTOCORRECT = "autocorrect"
+        const val KEY_HAPTICS = "haptics"
         const val STYLE_FLAT = "flat"
         const val STYLE_GLASS = "glass"
     }
