@@ -36,6 +36,10 @@ permission it asks for is the one every keyboard must have (`BIND_INPUT_METHOD`)
 - **Input privacy**: password, numeric, and other non-text fields do not use composing suggestions or autocorrection. Email and URL fields do not use autocorrection.
 - **iOS-style toolbar**: quick access to emoji, clipboard paste, language switching, settings, and appearance.
 - **Emoji picker**: offline emoji categories with one-tap insertion and backspace.
+- **Multi-touch typing**: tracks independent Android touch pointers so two or more fingers can press separate keys without dropping a press.
+- **Hold-to-delete**: backspace repeats while held, removes selected text, and switches to previous-word deletion on a longer hold.
+- **In-app test playground**: the setup app includes a real editable text field for testing Arabic, English, multi-touch, backspace, and emoji with the installed IME.
+- **iOS 26-inspired app identity**: refreshed blue glass launcher icon and a redesigned setup screen.
 - **Editor-aware layouts**: number fields open a numeric layout, phone fields open a centered dial pad, and the return key follows the editor action (Go, Search, Send, Next, Done).
 - **Compact key geometry**: reduced key height and spacing, dedicated comma / space / period keys, and a consistent layout across English and Arabic.
 
@@ -71,7 +75,7 @@ assets are copied; the look is rebuilt from shapes and the system font.
 gradle assembleDebug
 ```
 
-The APK lands in `app/build/outputs/apk/debug/app-debug.apk` (version 1.1.0).
+The APK lands in `app/build/outputs/apk/debug/app-debug.apk` (version 1.2.0).
 
 `.github/workflows/build.yml` does the same on every push to `main`, uploads the APK as
 a workflow artifact and attaches it to the `v1.0.0` release, so no local Android Studio
