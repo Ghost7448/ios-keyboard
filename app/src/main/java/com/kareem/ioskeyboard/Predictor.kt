@@ -11,6 +11,7 @@ class Predictor(private val context: Context) {
     private val order = HashMap<String, List<String>>()
     private val rank = HashMap<String, HashMap<String, Int>>()
     private val learned = HashSet<String>()
+    private val prefixBuckets = HashMap<String, HashMap<String, List<String>>>()
 
     private val latin = ('a'..'z').toList()
     private val arabic = "ءآأؤإئابةتثجحخدذرزسشصضطظعغفقكلمنهوىي".toList()
@@ -23,8 +24,16 @@ class Predictor(private val context: Context) {
             }
             order[lang] = list
             val r = HashMap<String, Int>(list.size * 2)
-            for (i in list.indices) r[list[i]] = i
+            val buckets = HashMap<String, MutableList<String>>()
+            for (i in list.indices) {
+                val word = list[i]
+                r[word] = i
+                if (word.length >= 2) {
+                    buckets.getOrPut(word.substring(0, 2)) { ArrayList() }.add(word)
+                }
+            }
             rank[lang] = r
+            prefixBuckets[lang] = buckets.mapValues { it.value.toList() }.toMutableMap()
         }
     }
 
@@ -42,7 +51,11 @@ class Predictor(private val context: Context) {
     fun suggest(prefix: String, lang: String, limit: Int = 3): List<String> {
         if (prefix.isEmpty()) return emptyList()
         val p = prefix.lowercase()
-        val list = order[lang] ?: return emptyList()
+        val list = if (p.length >= 2) {
+            prefixBuckets[lang]?.get(p.substring(0, 2)) ?: emptyList()
+        } else {
+            order[lang] ?: return emptyList()
+        }
         val out = ArrayList<String>(limit)
         for (w in list) {
             if (w.length <= p.length) continue
