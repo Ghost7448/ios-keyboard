@@ -1,0 +1,298 @@
+package com.kareem.ioskeyboard
+
+import android.content.SharedPreferences
+import android.content.res.Configuration
+import android.inputmethodservice.InputMethodService
+import android.os.Build
+import android.text.InputType
+import android.view.View
+import android.view.WindowManager
+import android.view.inputmethod.EditorInfo
+import android.widget.LinearLayout
+
+/**
+ * The input method itself: owns the state (language, layer, shift, composing word),
+ * talks to the editor through InputConnection and drives the views.
+ */
+class IosImeService : InputMethodService(), KeyboardView.Listener {
+
+    private lateinit var store: LayoutStore
+    private lateinit var predictor: Predictor
+    private lateinit var prefs: SharedPreferences
+
+    private var keyboard: KeyboardView? = null
+    private var strip: SuggestionStrip? = null
+
+    private var lang = "en"
+    private var layer = "letters"
+    private var shift = false
+    private var caps = false
+    private var composing = ""
+
+    override fun onCreate() {
+        super.onCreate()
+        store = LayoutStore(this)
+        predictor = Predictor(this)
+        predictor.load()
+        prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+        lang = prefs.getString(KEY_LANG, "en") ?: "en"
+    }
+
+    override fun onCreateInputView(): View {
+        val d = resources.displayMetrics.density
+        val container = LinearLayout(this)
+        container.orientation = LinearLayout.VERTICAL
+
+        val s = SuggestionStrip(this)
+        s.store = store
+        s.layoutParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            (store.metrics.stripHeight * d).toInt()
+        )
+        s.onPick = { word -> commitSuggestion(word) }
+
+        val v = KeyboardView(this)
+        v.store = store
+        v.listener = this
+        v.layoutParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        )
+
+        container.addView(s)
+        container.addView(v)
+
+        strip = s
+        keyboard = v
+        applyTheme()
+        v.updateState(lang, layer, shift, caps)
+        return container
+    }
+
+    override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
+        super.onStartInputView(info, restarting)
+        composing = ""
+        layer = "letters"
+        shift = autoShift()
+        keyboard?.updateState(lang, layer, shift, caps)
+        applyTheme()
+        updateSuggestions()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        applyTheme()
+        applyWindowBlur()
+    }
+
+    override fun onWindowShown() {
+        super.onWindowShown()
+        applyWindowBlur()
+    }
+
+    private fun isNight(): Boolean =
+        (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+            Configuration.UI_MODE_NIGHT_YES
+
+    private fun style(): String = prefs.getString(KEY_STYLE, STYLE_FLAT) ?: STYLE_FLAT
+
+    private fun applyTheme() {
+        val t = store.theme(style(), isNight())
+        strip?.theme = t
+        strip?.invalidate()
+        keyboard?.theme = t
+        keyboard?.invalidate()
+    }
+
+    /**
+     * Real cross-window blur needs Android 12+ and an app behind that allows blur.
+     * On older versions the translucent glass colours are the whole effect.
+     */
+    private fun applyWindowBlur() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        val dialog = window ?: return
+        val w = dialog.window ?: return
+        val lp = w.attributes
+        if (style() == STYLE_GLASS) {
+            lp.blurBehindRadius = (28 * resources.displayMetrics.density).toInt()
+            lp.flags = lp.flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
+        } else {
+            lp.blurBehindRadius = 0
+            lp.flags = lp.flags and WindowManager.LayoutParams.FLAG_BLUR_BEHIND.inv()
+        }
+        w.attributes = lp
+    }
+
+    // ---- keys ----
+
+    override fun onChar(text: String) {
+        val ic = currentInputConnection ?: return
+        composing += text
+        ic.setComposingText(composing, 1)
+        if (shift && !caps) {
+            shift = false
+            keyboard?.updateState(lang, layer, shift, caps)
+        }
+        updateSuggestions()
+    }
+
+    override fun onBackspace() {
+        val ic = currentInputConnection ?: return
+        if (composing.isNotEmpty()) {
+            composing = composing.dropLast(1)
+            ic.setComposingText(composing, 1)
+            if (composing.isEmpty()) ic.finishComposingText()
+            updateSuggestions()
+        } else {
+            ic.deleteSurroundingText(1, 0)
+        }
+    }
+
+    override fun onSpace() {
+        val ic = currentInputConnection ?: return
+        if (composing.isNotEmpty()) {
+            val fixed = autoCorrect(composing)
+            if (fixed != composing) ic.setComposingText(fixed, 1)
+            ic.commitText(" ", 1)
+            if (fixed == composing) predictor.learn(composing)
+            composing = ""
+            afterCommit()
+        } else {
+            val before = ic.getTextBeforeCursor(2, 0)?.toString() ?: ""
+            if (before == ". " || before == "؟ " || before == "! ") {
+                ic.deleteSurroundingText(2, 0)
+                ic.commitText(". ", 1)
+            } else {
+                ic.commitText(" ", 1)
+            }
+            afterCommit()
+        }
+    }
+
+    override fun onReturn() {
+        val ic = currentInputConnection ?: return
+        if (composing.isNotEmpty()) {
+            val fixed = autoCorrect(composing)
+            ic.setComposingText(fixed, 1)
+            ic.finishComposingText()
+            if (fixed == composing) predictor.learn(composing)
+            composing = ""
+        }
+        val info = currentInputEditorInfo
+        val action = info?.imeOptions?.and(EditorInfo.IME_MASK_ACTION) ?: EditorInfo.IME_ACTION_NONE
+        if (action != EditorInfo.IME_ACTION_NONE && action != EditorInfo.IME_ACTION_UNSPECIFIED) {
+            ic.performEditorAction(action)
+        } else {
+            ic.commitText("\n", 1)
+        }
+        afterCommit()
+    }
+
+    override fun onShift() {
+        when {
+            caps -> {
+                caps = false
+                shift = false
+            }
+            shift -> {
+                caps = true
+                shift = true
+            }
+            else -> shift = true
+        }
+        keyboard?.updateState(lang, layer, shift, caps)
+    }
+
+    override fun onLanguage() {
+        lang = if (lang == "en") "ar" else "en"
+        prefs.edit().putString(KEY_LANG, lang).apply()
+        layer = "letters"
+        composing = ""
+        currentInputConnection?.finishComposingText()
+        keyboard?.updateState(lang, layer, shift, caps)
+        updateSuggestions()
+    }
+
+    override fun onLayer(label: String) {
+        layer = when {
+            label == "123" || label == "١٢٣" -> "numbers"
+            label == "#+=" -> "symbols"
+            else -> "letters"
+        }
+        keyboard?.updateState(lang, layer, shift, caps)
+    }
+
+    override fun onAltReplacement(alt: String) {
+        val ic = currentInputConnection ?: return
+        if (composing.isEmpty()) {
+            ic.commitText(alt, 1)
+            return
+        }
+        composing = composing.dropLast(1) + alt
+        ic.deleteSurroundingText(1, 0)
+        ic.setComposingText(composing, 1)
+        updateSuggestions()
+    }
+
+    // ---- helpers ----
+
+    private fun autoCorrect(word: String): String {
+        if (!prefs.getBoolean(KEY_AUTOCORRECT, true)) return word
+        return predictor.correct(word, lang) ?: word
+    }
+
+    private fun autoShift(): Boolean {
+        val info = currentInputEditorInfo ?: return false
+        val type = info.inputType
+        if (type and InputType.TYPE_MASK_CLASS != InputType.TYPE_CLASS_TEXT) return false
+        val flags = type
+        if (flags and InputType.TYPE_TEXT_FLAG_CAP_SENTENCES == 0 &&
+            flags and InputType.TYPE_TEXT_FLAG_CAP_WORDS == 0
+        ) return false
+        val before = currentInputConnection?.getTextBeforeCursor(3, 0)?.toString() ?: return true
+        if (before.isEmpty()) return true
+        val last = before.trimEnd().lastOrNull() ?: return true
+        return last == '.' || last == '!' || last == '?' || last == '\n' || last == '،' || last == '؟'
+    }
+
+    private fun afterCommit() {
+        composing = ""
+        shift = autoShift()
+        if (!caps) shift = shift else shift = true
+        keyboard?.updateState(lang, layer, shift, caps)
+        updateSuggestions()
+    }
+
+    private fun commitSuggestion(word: String) {
+        val ic = currentInputConnection ?: return
+        if (composing.isNotEmpty()) {
+            ic.setComposingText(word, 1)
+            ic.commitText(" ", 1)
+            predictor.learn(word)
+        } else {
+            ic.commitText("$word ", 1)
+        }
+        afterCommit()
+    }
+
+    private fun updateSuggestions() {
+        val s = strip ?: return
+        if (composing.isEmpty()) {
+            s.setItems(emptyList())
+            return
+        }
+        val list = ArrayList<String>(3)
+        list.add(composing)
+        for (w in predictor.suggest(composing, lang, 2)) list.add(w)
+        s.setItems(list)
+    }
+
+    companion object {
+        const val PREFS = "ios_keyboard"
+        const val KEY_LANG = "lang"
+        const val KEY_STYLE = "style"
+        const val KEY_AUTOCORRECT = "autocorrect"
+        const val STYLE_FLAT = "flat"
+        const val STYLE_GLASS = "glass"
+    }
+}
