@@ -34,6 +34,10 @@ permission it asks for is the one every keyboard must have (`BIND_INPUT_METHOD`)
   you type are remembered for the session.
 - **Themes**: light and dark follow the system setting. The setup screen includes a keyboard preview and appearance / typing preferences.
 - **Input privacy**: password, numeric, and other non-text fields do not use composing suggestions or autocorrection. Email and URL fields do not use autocorrection.
+- **iOS-style toolbar**: quick access to emoji, clipboard paste, language switching, settings, and appearance.
+- **Emoji picker**: offline emoji categories with one-tap insertion and backspace.
+- **Editor-aware layouts**: number fields open a numeric layout, phone fields open a centered dial pad, and the return key follows the editor action (Go, Search, Send, Next, Done).
+- **Compact key geometry**: reduced key height and spacing, dedicated comma / space / period keys, and a consistent layout across English and Arabic.
 
 ## Liquid Glass
 
