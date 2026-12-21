@@ -145,7 +145,7 @@ class SetupActivity : Activity() {
         hero.addView(text("An iPhone-inspired keyboard for Android", 13f, 0xFFEAF3FF.toInt()).apply {
             gravity = Gravity.CENTER
         })
-        hero.addView(text("DESIGNED FOR ANDROID  ·  VERSION 1.2", 10f, 0xFFD5E8FF.toInt(), true).apply {
+        hero.addView(text("iOS-INSPIRED  ·  VERSION 1.3", 10f, 0xFFD5E8FF.toInt(), true).apply {
             gravity = Gravity.CENTER
             setPadding(0, dp(12), 0, 0)
         })
@@ -285,6 +285,15 @@ class SetupActivity : Activity() {
             typing, "Key vibration", "A light haptic response when a key is pressed.",
             IosImeService.KEY_HAPTICS, true
         )
+        val soundDivider = View(this).apply {
+            setBackgroundColor(Color.rgb(235, 235, 239))
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1))
+        }
+        typing.addView(soundDivider)
+        addToggle(
+            typing, "Keyboard click sound", "A short, soft click on every key press.",
+            IosImeService.KEY_KEY_SOUND, true
+        )
         content.addView(typing)
 
         content.addView(sectionTitle("SETUP"))
@@ -318,7 +327,7 @@ class SetupActivity : Activity() {
         content.addView(privacy)
 
         content.addView(text(
-            "iOS Keyboard · Independent Android project",
+            "iOS 26-inspired Keyboard · Built for Android",
             11f, muted
         ).apply {
             gravity = Gravity.CENTER
