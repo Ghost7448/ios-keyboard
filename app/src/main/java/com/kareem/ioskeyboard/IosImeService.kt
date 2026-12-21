@@ -178,6 +178,7 @@ class IosImeService : InputMethodService(), KeyboardView.Listener {
 
     private fun applyTheme() {
         val t = store.theme(style(), isNight())
+        keyboardContainer?.setBackgroundColor(t.kbBackground)
         strip?.theme = t
         strip?.invalidate()
         keyboard?.theme = t
