@@ -106,6 +106,7 @@ class IosImeService : InputMethodService(), KeyboardView.Listener {
         val v = KeyboardView(this)
         v.store = store
         v.hapticsEnabled = prefs.getBoolean(KEY_HAPTICS, true)
+        v.keySoundsEnabled = prefs.getBoolean(KEY_KEY_SOUND, true)
         v.listener = this
         v.layoutParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
@@ -153,6 +154,7 @@ class IosImeService : InputMethodService(), KeyboardView.Listener {
         keyboard?.returnLabel = actionLabel(info)
         val haptics = prefs.getBoolean(KEY_HAPTICS, true)
         keyboard?.hapticsEnabled = haptics
+        keyboard?.keySoundsEnabled = prefs.getBoolean(KEY_KEY_SOUND, true)
         strip?.hapticsEnabled = haptics
         keyboard?.updateState(lang, layer, shift, caps)
         applyTheme()
@@ -511,6 +513,7 @@ class IosImeService : InputMethodService(), KeyboardView.Listener {
         const val KEY_STYLE = "style"
         const val KEY_AUTOCORRECT = "autocorrect"
         const val KEY_HAPTICS = "haptics"
+        const val KEY_KEY_SOUND = "key_sound"
         const val STYLE_FLAT = "flat"
         const val STYLE_GLASS = "glass"
     }
