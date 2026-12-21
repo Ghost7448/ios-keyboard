@@ -262,7 +262,13 @@ class IosImeService : InputMethodService(), KeyboardView.Listener {
             composing = ""
             afterCommit()
         } else {
-            ic.commitText(" ", 1)
+            val before = ic.getTextBeforeCursor(1, 0)?.toString()
+            if (correctionAllowed && before == " ") {
+                ic.deleteSurroundingText(1, 0)
+                ic.commitText(". ", 1)
+            } else {
+                ic.commitText(" ", 1)
+            }
             afterCommit()
         }
     }
