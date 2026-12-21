@@ -368,8 +368,12 @@ class IosImeService : InputMethodService(), KeyboardView.Listener {
         val clip = clipboard.primaryClip ?: return
         if (clip.itemCount == 0) return
         val value = clip.getItemAt(0).coerceToText(this)?.toString() ?: return
-        currentInputConnection?.commitText(value, 1)
-        composing = ""
+        val ic = currentInputConnection ?: return
+        if (composing.isNotEmpty()) {
+            ic.finishComposingText()
+            composing = ""
+        }
+        ic.commitText(value, 1)
         updateSuggestions()
     }
 
