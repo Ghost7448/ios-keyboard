@@ -193,7 +193,7 @@ class KeyboardView @JvmOverloads constructor(
     private fun drawKey(canvas: Canvas, rect: RectF, key: KeyDef, r: Int, c: Int, t: Theme, m: Metrics) {
         val d = density
         val pressed = r == pressedRow && c == pressedCol
-        val special = key.type != "char"
+        val special = key.type != "char" && key.type != "space"
         val radius = (if (t.isGlass) m.keyRadiusGlass else m.keyRadius) * d
         val bg = if (special) t.specialKeyBackground else t.keyBackground
         val shadow = if (special) t.specialKeyShadow else t.keyShadow
@@ -237,7 +237,13 @@ class KeyboardView @JvmOverloads constructor(
             "shift" -> drawShift(canvas, rect, t)
             "backspace" -> drawBackspace(canvas, rect, t)
             "lang" -> drawGlobe(canvas, rect, t)
-            "space", "return", "layer" -> {
+            "space" -> {
+                text.color = if (isDarkColor(t.kbBackground)) 0x99FFFFFF.toInt() else 0x99000000.toInt()
+                text.typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+                text.textSize = 10f * scaled
+                drawCentered(canvas, if (lang == "ar") "العربية" else "English", rect.centerX(), rect.centerY())
+            }
+            "return", "layer" -> {
                 text.color = t.specialKeyText
                 text.typeface = Typeface.create("sans-serif", Typeface.NORMAL)
                 text.textSize = m.specialTextSize * scaled
