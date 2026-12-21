@@ -52,6 +52,22 @@ class IosImeService : InputMethodService(), KeyboardView.Listener {
     }
 
     override fun onCreateInputView(): View {
+        // A throw here makes Android fall back to the previous keyboard, which looks like
+        // the app doing nothing. Show the failure instead of disappearing.
+        return try {
+            buildInputView()
+        } catch (t: Throwable) {
+            TextView(this).apply {
+                text = "iOS Keyboard could not start: " + (t.message ?: t.javaClass.simpleName)
+                setTextColor(Color.WHITE)
+                setBackgroundColor(0xFF1C1C1E.toInt())
+                textSize = 14f
+                setPadding(24, 24, 24, 24)
+            }
+        }
+    }
+
+    private fun buildInputView(): View {
         val d = resources.displayMetrics.density
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -136,6 +152,30 @@ class IosImeService : InputMethodService(), KeyboardView.Listener {
         keyboardContainer = container
         applyTheme()
         v.updateState(lang, layer, shift, caps)
+
+        // Keep the keys above the navigation bar (3-button or gesture) instead of under it.
+        val navSpacer = View(this).apply {
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0)
+            setBackgroundColor(store.theme(style(), isNight()).kbBackground)
+        }
+        container.addView(navSpacer)
+        container.setOnApplyWindowInsetsListener { _, insets ->
+            val nav = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                insets.getInsets(
+                    android.view.WindowInsets.Type.navigationBars() or
+                        android.view.WindowInsets.Type.systemGestures()
+                ).bottom
+            } else {
+                @Suppress("DEPRECATION")
+                insets.systemWindowInsetBottom
+            }
+            if (navSpacer.layoutParams.height != nav) {
+                navSpacer.layoutParams = navSpacer.layoutParams.apply { height = nav }
+                navSpacer.setBackgroundColor(store.theme(style(), isNight()).kbBackground)
+            }
+            insets
+        }
+        container.requestApplyInsets()
         return container
     }
 
