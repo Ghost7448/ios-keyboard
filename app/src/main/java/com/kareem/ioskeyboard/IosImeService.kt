@@ -78,7 +78,11 @@ class IosImeService : InputMethodService(), KeyboardView.Listener {
         configureEditor(info)
         composing = ""
         layer = "letters"
+        caps = false
         shift = autoShift()
+        val haptics = prefs.getBoolean(KEY_HAPTICS, true)
+        keyboard?.hapticsEnabled = haptics
+        strip?.hapticsEnabled = haptics
         keyboard?.updateState(lang, layer, shift, caps)
         applyTheme()
         updateSuggestions()
