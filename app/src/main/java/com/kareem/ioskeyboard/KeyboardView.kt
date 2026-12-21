@@ -83,6 +83,9 @@ class KeyboardView @JvmOverloads constructor(
     private val popupRect = RectF()
     private val altRects = ArrayList<RectF>()
     private var backspaceTicking = false
+    private val pointerKeys = HashMap<Int, Pair<Int, Int>>()
+    private val backspacePointers = HashSet<Int>()
+    private var primaryPointerId = MotionEvent.INVALID_POINTER_ID
 
     private val handler = Handler(Looper.getMainLooper())
 
@@ -418,107 +421,165 @@ class KeyboardView @JvmOverloads constructor(
         handler.removeCallbacks(repeatRunnable)
     }
 
+    private fun dispatchKey(key: KeyDef) {
+        when (key.type) {
+            "char" -> listener?.onChar(if (shiftOn && !key.upper.isNullOrEmpty()) key.upper!! else key.label)
+            "space" -> listener?.onSpace()
+            "return" -> listener?.onReturn()
+            "shift" -> listener?.onShift()
+            "lang" -> listener?.onLanguage()
+            "layer" -> listener?.onLayer(key.label)
+        }
+    }
+
+    private fun pointerDown(event: MotionEvent, index: Int) {
+        val id = event.getPointerId(index)
+        val hit = hitTest(event.getX(index), event.getY(index)) ?: return
+        pointerKeys[id] = hit
+        val key = defs[hit.first][hit.second]
+        if (hapticsEnabled) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+
+        if (primaryPointerId == MotionEvent.INVALID_POINTER_ID) {
+            primaryPointerId = id
+            pressedRow = hit.first
+            pressedCol = hit.second
+            popupActive = false
+            popupIndex = 0
+            popupAlts = key.alts
+            if (key.alts.isNotEmpty()) handler.postDelayed(longPressRunnable, 380L)
+        }
+
+        if (key.type == "backspace") {
+            backspacePointers.add(id)
+            listener?.onBackspace()
+            startBackspaceRepeat()
+        }
+        invalidate()
+    }
+
+    private fun pointerUp(event: MotionEvent, index: Int) {
+        val id = event.getPointerId(index)
+        val original = pointerKeys.remove(id)
+        val x = event.getX(index)
+        val y = event.getY(index)
+        val hit = hitTest(x, y)
+        val sameKey = original != null && hit != null && original.first == hit.first && original.second == hit.second
+        val isPrimary = id == primaryPointerId
+
+        if (backspacePointers.remove(id) && backspacePointers.isEmpty()) stopBackspaceRepeat()
+
+        if (isPrimary) {
+            handler.removeCallbacks(longPressRunnable)
+            if (popupActive) {
+                for (i in altRects.indices) if (altRects[i].contains(x, y)) popupIndex = i
+                if (popupIndex in 1..popupAlts.size) {
+                    listener?.onAltReplacement(popupAlts[popupIndex - 1])
+                } else {
+                    val base = original?.let { defs.getOrNull(it.first)?.getOrNull(it.second) }
+                    if (base?.isChar == true) dispatchKey(base)
+                }
+            } else if (sameKey) {
+                val key = original?.let { defs.getOrNull(it.first)?.getOrNull(it.second) }
+                if (key != null && key.type != "backspace") dispatchKey(key)
+            }
+            pressedRow = -1
+            pressedCol = -1
+            popupActive = false
+            popupIndex = 0
+            primaryPointerId = MotionEvent.INVALID_POINTER_ID
+            val next = pointerKeys.entries.firstOrNull()
+            if (next != null) {
+                primaryPointerId = next.key
+                pressedRow = next.value.first
+                pressedCol = next.value.second
+            }
+        } else if (sameKey && original != null) {
+            val key = defs.getOrNull(original.first)?.getOrNull(original.second)
+            if (key != null && key.type != "backspace") dispatchKey(key)
+        }
+
+        invalidate()
+    }
+
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                val hit = hitTest(event.x, event.y) ?: return true
-                pressedRow = hit.first
-                pressedCol = hit.second
-                popupActive = false
-                popupIndex = 0
-                val key = defs[pressedRow][pressedCol]
-                popupAlts = key.alts
-                if (hapticsEnabled) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                when (key.type) {
-                    "backspace" -> {
-                        listener?.onBackspace()
-                        startBackspaceRepeat()
-                    }
-                }
-                if (key.alts.isNotEmpty()) handler.postDelayed(longPressRunnable, 380L)
-                invalidate()
+                pointerDown(event, 0)
                 return true
             }
-
+            MotionEvent.ACTION_POINTER_DOWN -> {
+                pointerDown(event, event.actionIndex)
+                return true
+            }
             MotionEvent.ACTION_MOVE -> {
-                if (popupActive) {
+                val primaryIndex = if (primaryPointerId != MotionEvent.INVALID_POINTER_ID)
+                    event.findPointerIndex(primaryPointerId) else -1
+                if (primaryIndex >= 0 && popupActive) {
                     for (i in altRects.indices) {
-                        if (altRects[i].contains(event.x, event.y)) {
+                        if (altRects[i].contains(event.getX(primaryIndex), event.getY(primaryIndex))) {
                             if (popupIndex != i) {
                                 popupIndex = i
                                 if (hapticsEnabled) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                                 invalidate()
                             }
-                            return true
+                            break
                         }
                     }
-                    return true
-                }
-                val hit = hitTest(event.x, event.y)
-                // A tap must remain on the key where it started. Retargeting ACTION_UP
-                // to a different key can trigger an unintended action while sliding.
-                if (hit == null || hit.first != pressedRow || hit.second != pressedCol) {
-                    if (pressedRow >= 0 || pressedCol >= 0) {
-                        pressedRow = -1
-                        pressedCol = -1
-                        handler.removeCallbacks(longPressRunnable)
-                        stopBackspaceRepeat()
-                        invalidate()
+                } else if (primaryIndex >= 0) {
+                    val id = primaryPointerId
+                    val original = pointerKeys[id]
+                    val hit = hitTest(event.getX(primaryIndex), event.getY(primaryIndex))
+                    if (original != null && (hit == null || hit.first != original.first || hit.second != original.second)) {
+                        if (id == primaryPointerId) handler.removeCallbacks(longPressRunnable)
+                        if (backspacePointers.remove(id) && backspacePointers.isEmpty()) stopBackspaceRepeat()
                     }
                 }
-                return true
-            }
 
-            MotionEvent.ACTION_UP -> {
-                handler.removeCallbacks(longPressRunnable)
-                stopBackspaceRepeat()
-                val releaseHit = hitTest(event.x, event.y)
-                val stillOnKey = releaseHit != null && releaseHit.first == pressedRow && releaseHit.second == pressedCol
-                val key = if (stillOnKey && pressedRow >= 0 && pressedCol >= 0) {
-                    defs.getOrNull(pressedRow)?.getOrNull(pressedCol)
-                } else null
-                if (popupActive) {
-                    for (i in altRects.indices) {
-                        if (altRects[i].contains(event.x, event.y)) popupIndex = i
-                    }
-                    if (popupIndex in 1..popupAlts.size) {
-                        listener?.onAltReplacement(popupAlts[popupIndex - 1])
-                    } else {
-                        val base = defs.getOrNull(pressedRow)?.getOrNull(pressedCol)
-                        if (base?.isChar == true) {
-                            listener?.onChar(if (shiftOn && !base.upper.isNullOrEmpty()) base.upper!! else base.label)
-                        }
-                    }
-                } else if (key != null) {
-                    when (key.type) {
-                        "char" -> listener?.onChar(if (shiftOn && !key.upper.isNullOrEmpty()) key.upper!! else key.label)
-                        "space" -> listener?.onSpace()
-                        "return" -> listener?.onReturn()
-                        "shift" -> listener?.onShift()
-                        "lang" -> listener?.onLanguage()
-                        "layer" -> listener?.onLayer(key.label)
-                    }
+                // A held backspace finger must stay on its original key to keep repeating.
+                val iterator = backspacePointers.iterator()
+                while (iterator.hasNext()) {
+                    val id = iterator.next()
+                    val idx = event.findPointerIndex(id)
+                    val original = pointerKeys[id]
+                    val hit = if (idx >= 0) hitTest(event.getX(idx), event.getY(idx)) else null
+                    if (original == null || hit == null || hit != original) iterator.remove()
                 }
-                pressedRow = -1
-                pressedCol = -1
-                popupActive = false
-                popupIndex = 0
+                if (backspacePointers.isEmpty()) stopBackspaceRepeat()
                 invalidate()
                 return true
             }
-
+            MotionEvent.ACTION_POINTER_UP -> {
+                pointerUp(event, event.actionIndex)
+                return true
+            }
+            MotionEvent.ACTION_UP -> {
+                pointerUp(event, 0)
+                handler.removeCallbacks(longPressRunnable)
+                if (pointerKeys.isEmpty()) {
+                    pressedRow = -1
+                    pressedCol = -1
+                    primaryPointerId = MotionEvent.INVALID_POINTER_ID
+                    popupActive = false
+                    popupIndex = 0
+                }
+                invalidate()
+                return true
+            }
             MotionEvent.ACTION_CANCEL -> {
                 handler.removeCallbacks(longPressRunnable)
+                pointerKeys.clear()
+                backspacePointers.clear()
                 stopBackspaceRepeat()
                 pressedRow = -1
                 pressedCol = -1
+                primaryPointerId = MotionEvent.INVALID_POINTER_ID
                 popupActive = false
                 popupIndex = 0
                 invalidate()
                 return true
             }
         }
-        return super.onTouchEvent(event)
+        return true
     }
 }
