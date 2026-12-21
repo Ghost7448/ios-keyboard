@@ -12,6 +12,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.RadioButton
 import android.widget.RadioGroup
@@ -19,6 +20,8 @@ import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
+import android.text.InputType
+import android.view.inputmethod.EditorInfo
 
 /** iOS-inspired settings and setup screen for the keyboard. */
 class SetupActivity : Activity() {
@@ -117,11 +120,38 @@ class SetupActivity : Activity() {
             addView(content)
         }
 
-        content.addView(text("iOS 26 Keyboard", 28f, ink, true))
-        content.addView(text(
-            "A cleaner iPhone-inspired typing experience for Android.",
-            14f, muted
-        ).apply { setPadding(0, dp(5), 0, dp(18)) })
+        val hero = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(20), dp(24), dp(20), dp(24))
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.rgb(28, 42, 76), Color.rgb(0, 122, 255), Color.rgb(102, 178, 255))
+            ).apply { cornerRadius = dp(28).toFloat() }
+        }
+        val appGlyph = TextView(this).apply {
+            text = "⌨"
+            textSize = 42f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            background = rounded(0x33FFFFFF, 24, 0x66FFFFFF)
+            setPadding(dp(18), dp(8), dp(18), dp(8))
+        }
+        hero.addView(appGlyph)
+        hero.addView(text("iOS 26 Keyboard", 26f, Color.WHITE, true).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, dp(12), 0, dp(4))
+        })
+        hero.addView(text("An iPhone-inspired keyboard for Android", 13f, 0xFFEAF3FF.toInt()).apply {
+            gravity = Gravity.CENTER
+        })
+        hero.addView(text("DESIGNED FOR ANDROID  ·  VERSION 1.2", 10f, 0xFFD5E8FF.toInt(), true).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, dp(12), 0, 0)
+        })
+        content.addView(hero, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply { bottomMargin = dp(12) })
 
         content.addView(sectionTitle("PREVIEW"))
         val preview = panel()
@@ -152,6 +182,61 @@ class SetupActivity : Activity() {
             })
         }
         content.addView(preview)
+
+        content.addView(sectionTitle("KEYBOARD TEST"))
+        val testPanel = panel()
+        testPanel.addView(text("جرّب الكيبورد بنفسك", 17f, ink, true))
+        testPanel.addView(text(
+            "اكتب بالعربي والإنجليزي، جرّب صباعين مع بعض، الحذف المستمر، والإيموجي.",
+            12f, muted
+        ).apply { setPadding(0, dp(5), 0, dp(10)) })
+        val testInput = EditText(this).apply {
+            hint = "اكتب هنا لتجربة الكيبورد…"
+            textSize = 16f
+            setTextColor(ink)
+            setHintTextColor(muted)
+            gravity = Gravity.TOP or Gravity.START
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or
+                InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            imeOptions = EditorInfo.IME_ACTION_DONE
+            minLines = 4
+            maxLines = 7
+            setPadding(dp(13), dp(12), dp(13), dp(12))
+            background = rounded(Color.rgb(248, 248, 250), 14, Color.rgb(220, 220, 226))
+        }
+        testPanel.addView(testInput, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(132)
+        ))
+        val testActions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val focusTest = actionButton("اختبر الكيبورد") {
+            testInput.requestFocus()
+            val imm = getSystemService(InputMethodManager::class.java)
+            imm?.showSoftInput(testInput, InputMethodManager.SHOW_IMPLICIT)
+        }
+        testActions.addView(focusTest, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val chooseKeyboard = actionButton("اختيار الكيبورد") {
+            getSystemService(InputMethodManager::class.java)?.showInputMethodPicker()
+        }.apply {
+            setTextColor(accent)
+            background = rounded(Color.rgb(232, 241, 255), 14)
+        }
+        testActions.addView(chooseKeyboard, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+            marginStart = dp(8)
+        })
+        testPanel.addView(testActions)
+        val clearTest = TextView(this).apply {
+            text = "مسح نص التجربة"
+            textSize = 13f
+            setTextColor(accent)
+            gravity = Gravity.CENTER
+            setPadding(0, dp(12), 0, dp(2))
+            setOnClickListener { testInput.text?.clear(); testInput.requestFocus() }
+        }
+        testPanel.addView(clearTest)
+        content.addView(testPanel)
 
         content.addView(sectionTitle("APPEARANCE"))
         val appearance = panel()
