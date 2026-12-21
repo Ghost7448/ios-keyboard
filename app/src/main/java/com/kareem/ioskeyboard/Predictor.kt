@@ -33,7 +33,7 @@ class Predictor(private val context: Context) {
                 }
             }
             rank[lang] = r
-            prefixBuckets[lang] = buckets.mapValues { it.value.toList() }.toMutableMap()
+            prefixBuckets[lang] = HashMap(buckets.mapValues { it.value.toList() })
         }
     }
 
