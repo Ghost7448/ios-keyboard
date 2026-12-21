@@ -16,6 +16,7 @@ class SuggestionStrip(context: Context) : View(context) {
     var theme: Theme? = null
     var store: LayoutStore? = null
     var hapticsEnabled: Boolean = true
+    var keySoundsEnabled: Boolean = true
 
     private var items: List<String> = emptyList()
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -72,7 +73,7 @@ class SuggestionStrip(context: Context) : View(context) {
                 downIndex = -1
                 if (i == idx && i >= 0 && i < items.size) {
                     if (hapticsEnabled) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                    playSoundEffect(SoundEffectConstants.CLICK)
+                    if (keySoundsEnabled) playSoundEffect(SoundEffectConstants.CLICK)
                     onPick?.invoke(items[i])
                 }
                 return true
