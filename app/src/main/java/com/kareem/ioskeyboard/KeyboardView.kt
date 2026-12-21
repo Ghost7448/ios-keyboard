@@ -425,7 +425,6 @@ class KeyboardView @JvmOverloads constructor(
                 popupAlts = key.alts
                 if (hapticsEnabled) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                 when (key.type) {
-                    "char" -> listener?.onChar(if (shiftOn && !key.upper.isNullOrEmpty()) key.upper!! else key.label)
                     "backspace" -> {
                         listener?.onBackspace()
                         startBackspaceRepeat()
@@ -473,6 +472,7 @@ class KeyboardView @JvmOverloads constructor(
                     if (popupIndex in 1..popupAlts.size) listener?.onAltReplacement(popupAlts[popupIndex - 1])
                 } else if (key != null) {
                     when (key.type) {
+                        "char" -> listener?.onChar(if (shiftOn && !key.upper.isNullOrEmpty()) key.upper!! else key.label)
                         "space" -> listener?.onSpace()
                         "return" -> listener?.onReturn()
                         "shift" -> listener?.onShift()
